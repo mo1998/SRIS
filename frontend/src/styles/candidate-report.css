@@ -3,6 +3,9 @@
   --report-muted: #718096;
   --report-border: #e8edf5;
   color: var(--report-ink);
+  /* Long feedback/URL/error strings must wrap instead of forcing the page wide. */
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .report-toolbar { min-height: 40px; }
