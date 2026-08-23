@@ -88,9 +88,17 @@ def validate_outbound_url(url: str, *, allow_http_local: bool = True) -> Optiona
 
     host = parsed.hostname
 
+    allowlisted = allow_http_local and _host_is_allowed_http(host)
+
     # Enforce https outside of development unless the host is explicitly allowlisted.
-    if parsed.scheme != "https" and not settings.DEBUG and not (allow_http_local and _host_is_allowed_http(host)):
+    if parsed.scheme != "https" and not settings.DEBUG and not allowlisted:
         return "Only https URLs are allowed in production"
+
+    if allowlisted:
+        # Explicitly trusted local model endpoints. Their Docker-internal DNS
+        # names resolve to private bridge IPs by design, so skip the private
+        # address checks below.
+        return None
 
     # If the host is an IP literal, check it directly.
     try:

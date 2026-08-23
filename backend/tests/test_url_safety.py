@@ -31,6 +31,18 @@ def test_rejects_http_in_production_unless_allowlisted():
     assert validate_outbound_url("http://local-model:8100/v1", allow_http_local=True) is None
 
 
+def test_allowlisted_local_hosts_bypass_private_ip_resolution():
+    from app.services.url_safety import validate_outbound_url
+
+    # localhost resolves to loopback and local-model to a Docker bridge IP in
+    # real deployments; both must stay saveable from the UI.
+    assert validate_outbound_url("http://localhost:8100/v1", allow_http_local=True) is None
+    assert validate_outbound_url("http://LOCAL-MODEL:8100/v1", allow_http_local=True) is None
+    # allowlist does not extend the https bypass or IP checks to other hosts
+    assert validate_outbound_url("http://internal-api:8000/v1", allow_http_local=True) is not None
+    assert validate_outbound_url("http://169.254.169.254/v1", allow_http_local=True) is not None
+
+
 def test_rejects_embedded_credentials_and_bad_scheme():
     from app.services.url_safety import validate_outbound_url
 
