@@ -713,6 +713,24 @@ async def evaluate_candidate_response(response_id: int, db: Session, evaluation_
                 db.commit()
                 db.refresh(response)
 
+        # Server-side voice quality from the answer audio. Same rule as the
+        # environment metrics: only fill unmeasured responses.
+        media_paths = [
+            a.video_file_path or a.audio_file_path
+            for a in answers
+            if a.video_file_path or a.audio_file_path
+        ]
+        if media_paths and response.voice_quality_score is None:
+            from app.services.voice_service import analyze_response_voice, get_voice_provider
+
+            voice_result = await analyze_response_voice(
+                get_voice_provider(), media_paths
+            )
+            if voice_result is not None:
+                response.voice_quality_score = voice_result.voice_quality
+                db.commit()
+                db.refresh(response)
+
         # Evaluate each answer
         cloud_contacted = False
         masking_totals = {"emails": 0, "phones": 0, "names": 0, "masked_answers": 0}
