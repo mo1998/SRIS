@@ -1425,7 +1425,9 @@ def test_employer_bulk_invites_candidate_completes_pipeline(client, monkeypatch)
     assert candidate_report["evaluation_model"] == "test-model"
     assert candidate_report["evaluation_status"] == "completed"
     assert candidate_report["answers"][0]["feedback_en"]
-    assert candidate_report["answers"][0]["feedback_ar"]
+    # The test provider returns English-only feedback; the Arabic field must
+    # stay null instead of mirroring the English text.
+    assert candidate_report["answers"][0]["feedback_ar"] is None
     assert "How do you handle an upset customer?" == candidate_report["answers"][0]["question"]
     assert "listen" in candidate_report["answers"][0]["evidence"]["matched_keywords"]
     assert candidate_report["integrity"]["total_events"] == 0
