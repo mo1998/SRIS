@@ -1093,9 +1093,19 @@ async def redispatch_pending_evaluations(db: Session, organization_id: Optional[
         run.status = "queued"
         run.raw_summary = None
         db.flush()
-        enqueue_evaluation_run(run.response_id, run.id, background_tasks)
+    # Commit before enqueueing: enqueue_evaluation_run verifies the run's
+    # status in a separate session and skips runs whose "queued" status is
+    # not yet visible there.
     db.commit()
-    return len(pending)
+
+    dispatched = 0
+    for run in pending:
+        try:
+            if enqueue_evaluation_run(run.response_id, run.id, background_tasks) != "held":
+                dispatched += 1
+        except Exception as e:
+            logger.error("Redispatch enqueue failed for evaluation run %s: %s", run.id, e)
+    return dispatched
 
 
 def get_evaluation_config_hash(provider: EvaluationProvider) -> str:

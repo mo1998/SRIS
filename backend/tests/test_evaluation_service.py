@@ -331,6 +331,80 @@ def test_requeue_stale_evaluations_skips_background_backend(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_redispatch_pending_evaluations_enqueues_after_commit(monkeypatch):
+    """Regression: redispatch must commit the queued status before enqueueing.
+
+    enqueue_evaluation_run re-reads the run in a new session; if the status
+    flip is only flushed, the enqueue sees 'pending' and holds the run —
+    leaving rows stuck in 'queued' with no job in the queue."""
+    from datetime import datetime
+
+    from app.models import CandidateResponse, Interview, User
+    from app.services.evaluation_service import redispatch_pending_evaluations
+
+    enqueued = []
+
+    class FakeQueue:
+        def __init__(self, name, connection):
+            self.name = name
+            self.connection = connection
+
+        def enqueue(self, func, *args, job_timeout):
+            enqueued.append(args)
+
+    async def reachable(base_url, timeout):
+        return True, None
+
+    monkeypatch.setattr("app.services.evaluation_service._probe_endpoint", reachable)
+    monkeypatch.setattr("app.services.evaluation_service.settings.EVALUATION_QUEUE_BACKEND", "rq")
+    monkeypatch.setattr("app.services.evaluation_service.redis.from_url", lambda url: object())
+    monkeypatch.setattr("app.services.evaluation_service.Queue", FakeQueue)
+
+    db = SessionLocal()
+    org_id = None
+    run_id = None
+    response_id = None
+    try:
+        employer = User(email="redispatch-owner@example.com", hashed_password="x", full_name="Owner", role="employer")
+        db.add(employer)
+        db.flush()
+        org_id = _create_org(db, "local_vllm", model="qwen3", base_url="http://vllm:8100")
+        interview = Interview(title="Redispatch Regression", employer_id=employer.id, organization_id=org_id)
+        db.add(interview)
+        db.flush()
+        response = CandidateResponse(
+            interview_id=interview.id,
+            candidate_email="candidate@example.com",
+            candidate_name="Candidate",
+            status="completed",
+        )
+        db.add(response)
+        db.flush()
+        held_run = EvaluationRun(
+            response_id=response.id,
+            provider="deterministic_baseline",
+            status="pending",
+            started_at=datetime.utcnow(),
+            raw_summary='{"held": true}',
+        )
+        db.add(held_run)
+        db.commit()
+        run_id, response_id = held_run.id, response.id
+    finally:
+        db.close()
+
+    db = SessionLocal()
+    try:
+        dispatched = await redispatch_pending_evaluations(db, org_id, object())
+        assert dispatched == 1
+        assert enqueued == [(response_id, run_id)]
+        assert db.query(EvaluationRun).get(run_id).status == "queued"
+        assert db.query(EvaluationRun).get(run_id).model_name == "qwen3"
+    finally:
+        db.close()
+
+
+@pytest.mark.asyncio
 async def test_cloud_provider_sends_openai_compatible_payload(monkeypatch):
     class FakeResponse:
         def raise_for_status(self):
