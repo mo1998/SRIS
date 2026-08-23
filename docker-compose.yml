@@ -117,6 +117,7 @@ services:
       EVALUATION_QUEUE_NAME: ${EVALUATION_QUEUE_NAME:-evaluation}
       EVALUATION_PROMPT_VERSION: ${EVALUATION_PROMPT_VERSION:-rubric-v2}
       EMOTION_ANALYSIS_PROVIDER: ${EMOTION_ANALYSIS_PROVIDER:-deepface}
+      ENVIRONMENT_ANALYSIS_PROVIDER: ${ENVIRONMENT_ANALYSIS_PROVIDER:-opencv}
       TRANSCRIPTION_PROVIDER: ${TRANSCRIPTION_PROVIDER:-whisper}
       WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-small}
       LANGFUSE_ENABLED: ${LANGFUSE_ENABLED:-false}
@@ -129,6 +130,8 @@ services:
     volumes:
       - backend_uploads:/app/uploads
       - backend_logs:/app/logs
+      - deepface_models:/home/appuser/.deepface
+      - hf_cache:/home/appuser/.cache/huggingface
     depends_on:
       postgres:
         condition: service_healthy
@@ -175,6 +178,7 @@ services:
       EVALUATION_QUEUE_NAME: ${EVALUATION_QUEUE_NAME:-evaluation}
       EVALUATION_PROMPT_VERSION: ${EVALUATION_PROMPT_VERSION:-rubric-v2}
       EMOTION_ANALYSIS_PROVIDER: ${EMOTION_ANALYSIS_PROVIDER:-deepface}
+      ENVIRONMENT_ANALYSIS_PROVIDER: ${ENVIRONMENT_ANALYSIS_PROVIDER:-opencv}
       TRANSCRIPTION_PROVIDER: ${TRANSCRIPTION_PROVIDER:-whisper}
       WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-small}
       LANGFUSE_ENABLED: ${LANGFUSE_ENABLED:-false}
@@ -185,6 +189,8 @@ services:
     volumes:
       - backend_uploads:/app/uploads
       - backend_logs:/app/logs
+      - deepface_models:/home/appuser/.deepface
+      - hf_cache:/home/appuser/.cache/huggingface
     depends_on:
       postgres:
         condition: service_healthy
@@ -372,6 +378,10 @@ volumes:
   backend_uploads:
     driver: local
   backend_logs:
+    driver: local
+  deepface_models:
+    driver: local
+  hf_cache:
     driver: local
   langfuse_clickhouse_data:
     driver: local
