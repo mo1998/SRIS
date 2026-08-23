@@ -19,6 +19,11 @@
   --color-gray-800: #1e293b;
   --color-white: #ffffff;
 
+  /* Semantic surfaces: flip with the theme without touching --color-white,
+     which must stay literal white for text/icons on colored backgrounds. */
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
@@ -42,7 +47,7 @@
 
 body {
   font-family: var(--font-sans);
-  background-color: var(--color-gray-50);
+  background-color: var(--color-bg);
   color: var(--color-gray-800);
 }
 
@@ -73,7 +78,7 @@ body {
   box-shadow: var(--shadow-md);
 }
 .card-header {
-  background-color: var(--color-white);
+  background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-gray-100);
   padding: 1rem 1.25rem;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0 !important;
@@ -118,4 +123,48 @@ body {
 }
 .table-striped tbody tr:nth-of-type(odd) {
   background-color: var(--color-gray-50);
+}
+
+/* ---------------------------------------------------------------------------
+   Dark theme.
+   Bootstrap 5.3 flips its own components via [data-bs-theme='dark'] (set on
+   <html> by ThemeProvider). Here we only re-map the app's custom tokens and
+   the Bootstrap utilities that stay physical in dark mode.
+--------------------------------------------------------------------------- */
+[data-bs-theme='dark'] {
+  --color-bg: #0f172a;
+  --color-surface: #1e293b;
+
+  /* Slate scale inverted: low numbers become page/elevation colors, high
+     numbers become text colors (body text uses gray-800). */
+  --color-gray-50: #16223a;
+  --color-gray-100: #243044;
+  --color-gray-200: #334155;
+  --color-gray-300: #46536b;
+  --color-gray-400: #94a3b8;
+  --color-gray-500: #a5b4c8;
+  --color-gray-600: #cbd5e1;
+  --color-gray-700: #e2e8f0;
+  --color-gray-800: #f1f5f9;
+
+  --color-primary-light: #312e81;
+
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.45), 0 2px 4px -2px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.55), 0 8px 10px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* Bootstrap utilities that do not adapt on their own in dark mode. */
+[data-bs-theme='dark'] .bg-light {
+  background-color: var(--color-surface) !important;
+}
+[data-bs-theme='dark'] .bg-white {
+  background-color: var(--color-bg) !important;
+}
+[data-bs-theme='dark'] .text-dark {
+  color: #e2e8f0 !important;
+}
+[data-bs-theme='dark'] .text-muted {
+  color: var(--color-gray-500) !important;
 }

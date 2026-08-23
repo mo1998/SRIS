@@ -124,7 +124,7 @@
 
 .topbar {
   height: var(--topbar-height);
-  background: var(--color-white);
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-gray-100);
   display: flex;
   align-items: center;

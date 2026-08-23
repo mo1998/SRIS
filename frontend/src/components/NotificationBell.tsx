@@ -124,7 +124,7 @@ const NotificationBell: React.FC = () => {
             top: '100%',
             right: '0.25rem',
             marginTop: '0.5rem',
-            background: 'var(--color-white)',
+            background: 'var(--color-surface)',
             border: '1px solid var(--color-gray-200)',
             borderRadius: 'var(--radius-md)',
             boxShadow: 'var(--shadow-lg)',

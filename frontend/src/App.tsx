@@ -21,6 +21,7 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import UpdateBanner from './components/ui/UpdateBanner'
 import { RealTimeProvider } from './components/RealTimeProvider'
+import { ThemeProvider } from './theme/ThemeContext'
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; roles?: string[] }> = ({ children, roles }) => {
   const { isAuthenticated, isLoading, user } = useAuth()
@@ -164,12 +165,14 @@ const AppRoutes: React.FC = () => {
 
 function App() {
   return (
-    <AuthProvider>
-      <UpdateBanner />
-      <RealTimeProvider>
-        <AppRoutes />
-      </RealTimeProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <UpdateBanner />
+        <RealTimeProvider>
+          <AppRoutes />
+        </RealTimeProvider>
+      </AuthProvider>
+    </ThemeProvider>
   )
 }
 

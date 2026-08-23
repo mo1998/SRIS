@@ -5,6 +5,7 @@ import { FiLogOut, FiMenu, FiUser, FiChevronDown } from 'react-icons/fi'
 import { useNavigate } from 'react-router-dom'
 import NotificationBell from '../NotificationBell'
 import LanguageSwitcher from '../../i18n/LanguageSwitcher'
+import ThemeToggle from '../ui/ThemeToggle'
 
 interface TopbarProps {
   onToggleSidebar: () => void
@@ -49,6 +50,9 @@ const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
       </div>
 
       <div className="topbar-right" ref={menuRef}>
+        <div className="me-2 d-flex align-items-center">
+          <ThemeToggle />
+        </div>
         <div className="me-2">
           <LanguageSwitcher />
         </div>
@@ -71,7 +75,7 @@ const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
               position: 'absolute',
               top: '100%',
               insetInlineEnd: '1rem',
-              background: 'var(--color-white)',
+              background: 'var(--color-surface)',
               border: '1px solid var(--color-gray-200)',
               borderRadius: 'var(--radius-md)',
               boxShadow: 'var(--shadow-lg)',
