@@ -11,8 +11,10 @@
   flex-direction: column;
   position: fixed;
   top: 0;
-  left: 0;
   bottom: 0;
+  /* Logical property: pins the sidebar to the start side (left in LTR,
+     right in RTL) so it follows the document direction. */
+  inset-inline-start: 0;
   z-index: 1000;
   transition: transform var(--transition-normal);
   overflow-y: auto;
@@ -103,7 +105,7 @@
   display: none;
   position: fixed;
   bottom: 1.5rem;
-  left: 1.5rem;
+  inset-inline-start: 1.5rem;
   z-index: 1100;
   width: 44px;
   height: 44px;
@@ -171,7 +173,7 @@
 
 .main-content {
   flex: 1;
-  margin-left: var(--sidebar-width);
+  margin-inline-start: var(--sidebar-width);
   min-height: 100vh;
 }
 
@@ -185,6 +187,9 @@
   .sidebar {
     transform: translateX(-100%);
   }
+  [dir='rtl'] .sidebar {
+    transform: translateX(100%);
+  }
   .sidebar.open {
     transform: translateX(0);
   }
@@ -192,7 +197,7 @@
     display: flex;
   }
   .main-content {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
   .content-area {
     padding: 1rem;

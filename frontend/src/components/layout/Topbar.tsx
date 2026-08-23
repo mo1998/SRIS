@@ -70,7 +70,7 @@ const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
             style={{
               position: 'absolute',
               top: '100%',
-              right: '1rem',
+              insetInlineEnd: '1rem',
               background: 'var(--color-white)',
               border: '1px solid var(--color-gray-200)',
               borderRadius: 'var(--radius-md)',
