@@ -80,9 +80,14 @@ class TestScoringHelpers:
         assert 0.0 < provider._snr_score(10.0) < 100.0
 
     def test_clipping_penalty_caps_quality(self, tmp_path):
+        import shutil
         import struct
 
         import numpy as np
+        import pytest
+
+        if shutil.which("ffmpeg") is None:
+            pytest.skip("ffmpeg binary not available")
 
         # Build a loud clipped wav and confirm the penalty path keeps score in bounds.
         provider = WaveformVoiceAnalysisProvider()
