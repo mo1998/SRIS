@@ -82,7 +82,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
             >
               {user?.full_name?.charAt(0)?.toUpperCase() || '?'}
             </div>
-            <div className="min-w-0">
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {user?.full_name || 'User'}
               </div>

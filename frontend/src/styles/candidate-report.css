@@ -8,6 +8,17 @@
   overflow-wrap: break-word;
 }
 
+/* Deterministic containment: nothing inside a report card may push past the
+   card edge (collapsed feedback previews rely on text-truncate, which fails
+   when any flex ancestor lets intrinsic width win). */
+.candidate-report .card-body {
+  min-width: 0;
+  overflow-x: hidden;
+}
+.candidate-report .text-truncate {
+  max-width: 100%;
+}
+
 .report-toolbar { min-height: 40px; }
 .report-back-button { color: #64748b; border: 1px solid var(--report-border); }
 .report-back-button:hover { color: var(--color-primary); background: #f8faff; border-color: #cfd8f6; }
