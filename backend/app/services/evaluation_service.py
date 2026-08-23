@@ -799,13 +799,14 @@ async def evaluate_candidate_response(response_id: int, db: Session, evaluation_
                 result=result,
             )
 
+            feedback_en, feedback_ar = build_feedback_fields(result.feedback)
             db.add(EvaluationScore(
                 evaluation_run_id=evaluation_run.id,
                 question_answer_id=answer.id,
                 question_id=question.id,
                 score=result.score,
-                feedback_en=extract_feedback(result.feedback, "en"),
-                feedback_ar=extract_feedback(result.feedback, "ar"),
+                feedback_en=feedback_en,
+                feedback_ar=feedback_ar,
                 evidence_json=json.dumps(result.evidence, ensure_ascii=False),
             ))
 
@@ -1166,6 +1167,36 @@ def extract_feedback(feedback: str, language: str) -> str:
     if language == "en" and "Arabic feedback:" in feedback:
         return feedback.split("Arabic feedback:", 1)[0].strip()
     return feedback
+
+
+ARABIC_SCRIPT_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def looks_like_arabic(text: Optional[str]) -> bool:
+    """Whether text is predominantly Arabic script.
+
+    Guards against models returning English (or barely-prefixed English like
+    'الandidate ...') in the Arabic feedback field."""
+    if not text:
+        return False
+    letters = [ch for ch in text if ch.isalpha()]
+    if not letters:
+        return False
+    arabic_letters = sum(1 for ch in letters if ARABIC_SCRIPT_RE.match(ch))
+    return arabic_letters / len(letters) >= 0.25
+
+
+def build_feedback_fields(feedback: str) -> "tuple[Optional[str], Optional[str]]":
+    """Split raw provider feedback into validated (english, arabic) fields.
+
+    The Arabic field is nulled when it is missing, identical to the English
+    text (legacy fallback of extract_feedback), or not actually Arabic — so
+    the UI never renders English content inside an RTL box."""
+    feedback_en = extract_feedback(feedback, "en").strip() or None
+    feedback_ar = extract_feedback(feedback, "ar").strip()
+    if not feedback_ar or feedback_ar == extract_feedback(feedback, "en").strip() or not looks_like_arabic(feedback_ar):
+        feedback_ar = None
+    return feedback_en, feedback_ar
 
 
 def generate_candidate_report(response_id: int, db: Session, include_internal: bool = True) -> Dict:

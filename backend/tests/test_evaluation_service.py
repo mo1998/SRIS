@@ -268,6 +268,37 @@ def test_enqueue_evaluation_run_holds_non_queued_runs():
     assert enqueue_evaluation_run(9, run_id, object()) == "held"
 
 
+def test_looks_like_arabic_thresholds():
+    from app.services.evaluation_service import looks_like_arabic
+
+    assert looks_like_arabic("الإجابة تشير إلى أن المتقدم عمل لمدة سنتين") is True
+    assert looks_like_arabic(None) is False
+    assert looks_like_arabic("") is False
+    assert looks_like_arabic("The candidate's response is unclear") is False
+    # Barely-prefixed English must not count as Arabic
+    assert looks_like_arabic("الandidate's response is unclear and does not help") is False
+
+
+def test_build_feedback_fields_gates_non_arabic_content():
+    from app.services.evaluation_service import build_feedback_fields
+
+    en, ar = build_feedback_fields(
+        "local_vllm qwen3: Good answer. Arabic feedback: الإجابة جيدة وتغطي النقاط المطلوبة"
+    )
+    assert en == "local_vllm qwen3: Good answer."
+    assert ar == "الإجابة جيدة وتغطي النقاط المطلوبة"
+
+    # Missing Arabic section: extract_feedback falls back to the English blob;
+    # the pair builder must null it instead of storing English as Arabic.
+    en, ar = build_feedback_fields("local_vllm qwen3: The candidate's response is unclear.")
+    assert en == "local_vllm qwen3: The candidate's response is unclear."
+    assert ar is None
+
+    # Broken model output (Arabic prefix glued to English)
+    en, ar = build_feedback_fields("prefix: text. Arabic feedback: الandidate's response is unclear")
+    assert ar is None
+
+
 def test_requeue_stale_evaluations_requeues_old_runs(monkeypatch):
     from datetime import datetime, timedelta
 
