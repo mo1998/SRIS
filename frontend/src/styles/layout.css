@@ -1,6 +1,8 @@
 .app-layout {
   display: flex;
   min-height: 100vh;
+  /* Belt-and-suspenders: no child may create a horizontal document scroll. */
+  overflow-x: hidden;
 }
 
 .sidebar {

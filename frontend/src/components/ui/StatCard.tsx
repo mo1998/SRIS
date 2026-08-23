@@ -22,7 +22,7 @@ const StatCard: React.FC<StatCardProps> = ({ icon, label, value, variant }) => (
       >
         {icon}
       </div>
-      <div className="min-w-0">
+      <div style={{ minWidth: 0 }}>
         <p className="text-muted fs-6 fw-medium mb-0" style={{ fontSize: '0.8rem' }}>{label}</p>
         <p className="fw-bold mb-0" style={{ fontSize: '1.75rem', lineHeight: 1.2 }}>{value}</p>
       </div>

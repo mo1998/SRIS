@@ -104,14 +104,17 @@ const InterviewFeedbackCard: React.FC<InterviewFeedbackCardProps> = ({
       onMouseEnter={(e) => { if (!expanded) (e.currentTarget as HTMLElement).style.boxShadow = '0 0.125rem 0.25rem rgba(0,0,0,0.075)' }}
       onMouseLeave={(e) => { if (!expanded) (e.currentTarget as HTMLElement).style.boxShadow = 'none' }}
     >
-      <Card.Body className="p-4">
+      <Card.Body className="p-4" style={{ minWidth: 0, overflowX: 'hidden' }}>
         <div className="d-flex align-items-start justify-content-between">
-          <div className="d-flex align-items-center gap-3 flex-grow-1 min-w-0">
+          {/* Bootstrap 5 ships no min-w-0 utility; without an explicit
+              min-width:0 the flex item's intrinsic (nowrap) width wins and
+              the truncated preview overflows the card. */}
+          <div className="d-flex align-items-center gap-3 flex-grow-1" style={{ minWidth: 0 }}>
             <span className="badge bg-light text-dark border border-secondary rounded-circle d-flex align-items-center justify-content-center"
               style={{ width: 32, height: 32, minWidth: 32, fontSize: '0.8rem', fontWeight: 600 }}>
               {questionNumber}
             </span>
-            <div className="min-w-0">
+            <div style={{ minWidth: 0, flex: '1 1 auto' }}>
               <p className="mb-0 fw-semibold text-truncate" style={{ fontSize: '0.95rem' }}>
                 {questionText}
               </p>
