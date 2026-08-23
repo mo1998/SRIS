@@ -268,6 +268,68 @@ def test_enqueue_evaluation_run_holds_non_queued_runs():
     assert enqueue_evaluation_run(9, run_id, object()) == "held"
 
 
+def test_requeue_stale_evaluations_requeues_old_runs(monkeypatch):
+    from datetime import datetime, timedelta
+
+    from app.services.evaluation_service import requeue_stale_evaluations
+
+    enqueued = []
+
+    class FakeQueue:
+        def __init__(self, name, connection):
+            self.name = name
+            self.connection = connection
+
+        def enqueue(self, func, *args, job_timeout):
+            enqueued.append(args)
+
+    db = SessionLocal()
+    try:
+        old = EvaluationRun(
+            response_id=11,
+            provider="deterministic_baseline",
+            status="running",
+            started_at=datetime.utcnow() - timedelta(hours=3),
+        )
+        fresh = EvaluationRun(
+            response_id=12,
+            provider="deterministic_baseline",
+            status="queued",
+            started_at=datetime.utcnow(),
+        )
+        db.add_all([old, fresh])
+        db.commit()
+        old_id, fresh_id = old.id, fresh.id
+    finally:
+        db.close()
+
+    monkeypatch.setattr("app.services.evaluation_service.settings.EVALUATION_QUEUE_BACKEND", "rq")
+    monkeypatch.setattr("app.services.evaluation_service.redis.from_url", lambda url: object())
+    monkeypatch.setattr("app.services.evaluation_service.Queue", FakeQueue)
+
+    db = SessionLocal()
+    try:
+        requeued = requeue_stale_evaluations(db)
+        assert requeued == 1
+        assert enqueued == [(11, old_id)]
+        assert db.query(EvaluationRun).get(old_id).status == "queued"
+        assert db.query(EvaluationRun).get(fresh_id).status == "queued"
+    finally:
+        db.close()
+
+
+def test_requeue_stale_evaluations_skips_background_backend(monkeypatch):
+    from app.services.evaluation_service import requeue_stale_evaluations
+
+    monkeypatch.setattr("app.services.evaluation_service.settings.EVALUATION_QUEUE_BACKEND", "background")
+
+    db = SessionLocal()
+    try:
+        assert requeue_stale_evaluations(db) == 0
+    finally:
+        db.close()
+
+
 @pytest.mark.asyncio
 async def test_cloud_provider_sends_openai_compatible_payload(monkeypatch):
     class FakeResponse:

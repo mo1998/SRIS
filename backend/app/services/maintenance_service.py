@@ -138,7 +138,14 @@ def run_maintenance() -> dict:
         expired_count = sweep_expired_invitations(db)
     with SessionLocal() as db:
         reminders_count = send_invitation_reminders(db)
+    evaluations_requeued = 0
+    if settings.EVALUATION_QUEUE_BACKEND == "rq":
+        from app.services.evaluation_service import requeue_stale_evaluations
+
+        with SessionLocal() as db:
+            evaluations_requeued = requeue_stale_evaluations(db)
     return {
         "expired_invitations": expired_count,
         "reminders_sent": reminders_count,
+        "evaluations_requeued": evaluations_requeued,
     }

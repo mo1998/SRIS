@@ -16,7 +16,7 @@ import redis
 from fastapi import BackgroundTasks
 from rq import Queue
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -1015,6 +1015,45 @@ def enqueue_evaluation_run(response_id: int, evaluation_run_id: int, background_
 
     background_tasks.add_task(evaluate_candidate_response_background, response_id, evaluation_run_id)
     return "background"
+
+
+def requeue_stale_evaluations(db: Session, background_tasks: Optional[BackgroundTasks] = None) -> int:
+    """Re-enqueue evaluation runs stuck in 'queued'/'running' whose queue jobs were lost.
+
+    Covers job loss after a Redis restart: DB rows remain queued/running while no
+    job exists in the queue. Runs newer than EVALUATION_REQUEUE_STALE_MINUTES are
+    skipped so in-flight work is not double-dispatched. Only meaningful with the
+    RQ backend; background-task dispatch is request-scoped and needs no recovery.
+
+    Returns the number of runs re-enqueued."""
+    if settings.EVALUATION_QUEUE_BACKEND != "rq":
+        return 0
+
+    cutoff = datetime.utcnow() - timedelta(minutes=settings.EVALUATION_REQUEUE_STALE_MINUTES)
+    stale = (
+        db.query(EvaluationRun)
+        .filter(
+            EvaluationRun.status.in_(["queued", "running"]),
+            EvaluationRun.started_at.isnot(None),
+            EvaluationRun.started_at <= cutoff,
+        )
+        .all()
+    )
+    if not stale:
+        return 0
+
+    for run in stale:
+        run.status = "queued"
+    db.commit()
+
+    requeued = 0
+    for run in stale:
+        try:
+            if enqueue_evaluation_run(run.response_id, run.id, background_tasks) == "rq":
+                requeued += 1
+        except Exception as e:
+            logger.error("Requeue failed for evaluation run %s: %s", run.id, e)
+    return requeued
 
 
 async def redispatch_pending_evaluations(db: Session, organization_id: Optional[int], background_tasks: BackgroundTasks) -> int:
