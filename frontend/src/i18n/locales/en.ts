@@ -52,6 +52,7 @@ export default {
   topbar: {
     accountSettings: 'Account Settings',
     logout: 'Logout',
+    toggleTheme: 'Toggle light/dark theme',
   },
   notifications: {
     title: 'Notifications',

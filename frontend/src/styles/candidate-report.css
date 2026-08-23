@@ -64,3 +64,24 @@
   .quality-label { font-size: .8rem; }
   .quality-track { display: none; }
 }
+
+/* Dark theme: re-map the report's local tokens and soften hardcoded light
+   surfaces so the page follows [data-bs-theme='dark']. */
+[data-bs-theme='dark'] .candidate-report {
+  --report-muted: #94a3b8;
+  --report-border: #334155;
+}
+[data-bs-theme='dark'] .candidate-report .bg-light,
+[data-bs-theme='dark'] .candidate-report .card-header {
+  background-color: var(--color-surface) !important;
+}
+[data-bs-theme='dark'] .integrity-notice {
+  background: #2a2110;
+  border-color: #6b4b13;
+  color: #fbbf24;
+}
+[data-bs-theme='dark'] .quality-row { border-bottom-color: #243044; }
+[data-bs-theme='dark'] .quality-track { background: #334155; }
+[data-bs-theme='dark'] .report-table thead th { background: #16223a; }
+[data-bs-theme='dark'] .report-back-button { color: #cbd5e1; border-color: #334155; }
+[data-bs-theme='dark'] .event-count { background: #312e81; color: #c7d2fe; }

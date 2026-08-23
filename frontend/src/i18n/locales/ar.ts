@@ -52,6 +52,7 @@ export default {
   topbar: {
     accountSettings: 'إعدادات الحساب',
     logout: 'تسجيل الخروج',
+    toggleTheme: 'تبديل المظهر الفاتح/الداكن',
   },
   notifications: {
     title: 'الإشعارات',
