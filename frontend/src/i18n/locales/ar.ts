@@ -609,6 +609,8 @@ export default {
     recordedVideo: 'الفيديو المسجل',
     expectedAnswer: 'الإجابة المتوقعة',
     feedback: 'التقييم',
+    showArabic: 'عرض التقييم بالعربية',
+    showEnglish: 'عرض التقييم بالإنجليزية',
     matchedCriteria: 'المعايير المتحققة',
     missingCriteria: 'المعايير المفقودة',
     evidence: 'الدليل',
