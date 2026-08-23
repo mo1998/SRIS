@@ -18,6 +18,12 @@ const InterviewLanguageSwitcher: React.FC = () => (
   </div>
 )
 
+// Arabic-script detection so employer-authored interview titles/descriptions
+// render in the direction of their own language, independent of the UI language.
+const RTL_TEXT_RE = /[\u0591-\u07FF\u08A0-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]/
+const dirForText = (text?: string | null): 'rtl' | 'ltr' =>
+  text && RTL_TEXT_RE.test(text) ? 'rtl' : 'ltr'
+
 const InterviewRoom: React.FC = () => {
   const { token } = useParams<{ token: string }>()
   const navigate = useNavigate()
@@ -514,8 +520,8 @@ const InterviewRoom: React.FC = () => {
 
             <Card className="mb-4 bg-light">
               <Card.Body>
-                <h5 className="mb-3">{interview?.title}</h5>
-                {interview?.description && <p>{interview.description}</p>}
+                <h5 className="mb-3" dir={dirForText(interview?.title)}>{interview?.title}</h5>
+                {interview?.description && <p dir={dirForText(interview.description)}>{interview.description}</p>}
                 <Row>
                   <Col sm={6}>
                     <p className="mb-1"><strong>{t('interviewRoom.candidate')}</strong> {invitation?.candidate_name}</p>
@@ -549,8 +555,8 @@ const InterviewRoom: React.FC = () => {
         <InterviewLanguageSwitcher />
         <Card className="max-w-2xl mx-auto">
           <Card.Body className="text-center">
-            <h1 className="mb-4">{interview?.title}</h1>
-            <p className="lead">{interview?.description}</p>
+            <h1 className="mb-4" dir={dirForText(interview?.title)}>{interview?.title}</h1>
+            {interview?.description && <p className="lead" dir={dirForText(interview.description)}>{interview.description}</p>}
             {error && <Alert variant="danger">{error}</Alert>}
             
             <Card className="mb-4 bg-light">
