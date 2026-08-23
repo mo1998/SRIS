@@ -173,13 +173,17 @@
 
 .main-content {
   flex: 1;
+  /* Allow the flex item to shrink below its content's intrinsic width;
+     without this a wide child forces horizontal document overflow and the
+     fixed sidebar overlaps the content. */
+  min-width: 0;
   margin-inline-start: var(--sidebar-width);
   min-height: 100vh;
 }
 
 .content-area {
   padding: 1.5rem 2rem;
-  max-width: 1200px;
+  max-width: min(1200px, 100%);
   overflow-x: hidden;
 }
 
