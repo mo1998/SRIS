@@ -613,6 +613,8 @@ export default {
     recordedVideo: 'Recorded Video',
     expectedAnswer: 'Expected Answer',
     feedback: 'Feedback',
+    showArabic: 'Show Arabic feedback',
+    showEnglish: 'Show English feedback',
     matchedCriteria: 'Matched Criteria',
     missingCriteria: 'Missing Criteria',
     evidence: 'Evidence',

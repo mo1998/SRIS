@@ -163,6 +163,10 @@ describe('CandidateReport', () => {
     const mainCard = questionCards[0].closest('.card')!
     await userEvent.click(mainCard)
 
+    // English feedback shows by default (UI language); Arabic is behind a toggle.
+    expect(screen.getAllByText(/strong answer/i).length).toBeGreaterThanOrEqual(1)
+    const showArabicButton = screen.getByRole('button', { name: /show arabic feedback/i })
+    await userEvent.click(showArabicButton)
     expect(screen.getAllByText(/إجابة قوية/i).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('listen').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/candidate described listening and following up/i)).toBeInTheDocument()

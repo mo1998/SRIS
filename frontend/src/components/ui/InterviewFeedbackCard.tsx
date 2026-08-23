@@ -75,8 +75,9 @@ const InterviewFeedbackCard: React.FC<InterviewFeedbackCardProps> = ({
   videoUrl,
   defaultExpanded = false,
 }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [expanded, setExpanded] = useState(defaultExpanded)
+  const [showOtherLanguage, setShowOtherLanguage] = useState(false)
 
   const matched = getMatchedItems(evidence)
   const missing = getMissingItems(evidence)
@@ -84,7 +85,16 @@ const InterviewFeedbackCard: React.FC<InterviewFeedbackCardProps> = ({
   const isFallback = !!evidence?.provider_fallback_from
   const sanitizedFeedbackEn = sanitizeFeedback(feedbackEn)
   const hasArabic = !!feedbackAr
+  const hasEnglish = !!sanitizedFeedbackEn
   const safeScore = typeof score === 'number' && !Number.isNaN(score) ? score : 0
+
+  // Show the feedback matching the UI language by default; the other language
+  // is one click away via the toggle below.
+  const uiPrefersArabic = (i18n.language || 'en').toLowerCase().startsWith('ar')
+  const bothLanguages = hasEnglish && hasArabic
+  const showArabicBox = bothLanguages
+    ? (uiPrefersArabic !== showOtherLanguage)
+    : hasArabic
 
   return (
     <Card
@@ -164,7 +174,16 @@ const InterviewFeedbackCard: React.FC<InterviewFeedbackCardProps> = ({
               </div>
             )}
 
-            {sanitizedFeedbackEn && (
+            {showArabicBox && hasArabic && (
+              <div className="mb-3" dir="rtl">
+                <small className="text-muted fw-semibold text-uppercase" style={{ fontSize: '0.7rem', letterSpacing: '0.05em' }}>{t('feedbackCard.feedback')}</small>
+                <div className="mt-1 p-3 bg-white border rounded" style={{ fontSize: '0.9rem', lineHeight: 1.8, fontFamily: 'system-ui, sans-serif' }}>
+                  {feedbackAr}
+                </div>
+              </div>
+            )}
+
+            {!showArabicBox && sanitizedFeedbackEn && (
               <div className="mb-3" dir="ltr">
                 <small className="text-muted fw-semibold text-uppercase" style={{ fontSize: '0.7rem', letterSpacing: '0.05em' }}>{t('feedbackCard.feedback')}</small>
                 <div className="mt-1 p-3 bg-white border rounded" style={{ fontSize: '0.9rem', lineHeight: 1.6 }}>
@@ -173,13 +192,17 @@ const InterviewFeedbackCard: React.FC<InterviewFeedbackCardProps> = ({
               </div>
             )}
 
-            {hasArabic && (
-              <div className="mb-3" dir="rtl">
-                <small className="text-muted fw-semibold text-uppercase" style={{ fontSize: '0.7rem', letterSpacing: '0.05em' }}>{t('feedbackCard.feedback')}</small>
-                <div className="mt-1 p-3 bg-white border rounded" style={{ fontSize: '0.9rem', lineHeight: 1.8, fontFamily: 'system-ui, sans-serif' }}>
-                  {feedbackAr}
-                </div>
-              </div>
+            {bothLanguages && (
+              <button
+                type="button"
+                className="btn btn-link btn-sm p-0 mb-3 text-decoration-none"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setShowOtherLanguage(!showOtherLanguage)
+                }}
+              >
+                {showArabicBox ? t('feedbackCard.showEnglish') : t('feedbackCard.showArabic')}
+              </button>
             )}
 
             <div className="row g-3 mb-3">
