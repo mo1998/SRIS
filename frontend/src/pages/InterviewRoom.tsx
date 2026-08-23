@@ -9,6 +9,15 @@ import SystemCheck from './SystemCheck'
 import PracticeMode from './PracticeMode'
 import { FiMic, FiMicOff, FiVideo, FiVideoOff, FiCheck, FiArrowRight, FiCamera } from 'react-icons/fi'
 
+// Language switcher available on every interview screen so candidates can
+// pick Arabic before and during the interview flow. insetInline* keeps it
+// pinned to the visual end of the page under RTL.
+const InterviewLanguageSwitcher: React.FC = () => (
+  <div style={{ position: 'fixed', top: '0.75rem', insetInlineEnd: '0.75rem', zIndex: 1100 }}>
+    <LanguageSwitcher />
+  </div>
+)
+
 const InterviewRoom: React.FC = () => {
   const { token } = useParams<{ token: string }>()
   const navigate = useNavigate()
@@ -473,12 +482,18 @@ const InterviewRoom: React.FC = () => {
   }, [step, integrityPolicy.enforce_fullscreen])
 
   if (loading) {
-    return <Container className="mt-5"><p>{t('interviewRoom.loading')}</p></Container>
+    return (
+      <Container className="mt-5">
+        <InterviewLanguageSwitcher />
+        <p>{t('interviewRoom.loading')}</p>
+      </Container>
+    )
   }
-  
+
   if (error && !invitation) {
     return (
       <Container className="mt-5">
+        <InterviewLanguageSwitcher />
         <Alert variant="danger">{error}</Alert>
         <Button onClick={() => navigate('/login')}>{t('interviewRoom.goToLogin')}</Button>
       </Container>
@@ -488,6 +503,7 @@ const InterviewRoom: React.FC = () => {
   if (step === 'verification') {
     return (
       <Container className="mt-5">
+        <InterviewLanguageSwitcher />
         <Card className="max-w-2xl mx-auto">
           <Card.Body>
             <div className="text-center mb-4">
@@ -530,6 +546,7 @@ const InterviewRoom: React.FC = () => {
   if (step === 'setup') {
     return (
       <Container className="mt-5">
+        <InterviewLanguageSwitcher />
         <Card className="max-w-2xl mx-auto">
           <Card.Body className="text-center">
             <h1 className="mb-4">{interview?.title}</h1>
@@ -624,26 +641,35 @@ const InterviewRoom: React.FC = () => {
   
   if (step === 'systemcheck') {
     return (
-      <SystemCheck
-        onDone={(passed) => {
-          setDeviceCheckStatus(passed ? 'passed' : 'failed')
-          if (!passed) {
-            setDeviceCheckError('')
-            setDeviceCheckStatus('failed')
-          }
-        }}
-        onCancel={() => setStep('setup')}
-      />
+      <>
+        <InterviewLanguageSwitcher />
+        <SystemCheck
+          onDone={(passed) => {
+            setDeviceCheckStatus(passed ? 'passed' : 'failed')
+            if (!passed) {
+              setDeviceCheckError('')
+              setDeviceCheckStatus('failed')
+            }
+          }}
+          onCancel={() => setStep('setup')}
+        />
+      </>
     )
   }
 
   if (step === 'practice') {
-    return <PracticeMode onExit={() => setStep('setup')} />
+    return (
+      <>
+        <InterviewLanguageSwitcher />
+        <PracticeMode onExit={() => setStep('setup')} />
+      </>
+    )
   }
 
   if (step === 'complete') {
     return (
       <Container className="mt-5">
+        <InterviewLanguageSwitcher />
         <Card className="max-w-2xl mx-auto text-center">
           <Card.Body>
             <FiCheck className="text-success mb-3" size={64} />
@@ -662,9 +688,7 @@ const InterviewRoom: React.FC = () => {
   
   return (
     <Container fluid className="mt-3">
-      <div style={{ position: 'fixed', top: '0.75rem', right: '0.75rem', zIndex: 1100 }}>
-        <LanguageSwitcher />
-      </div>
+      <InterviewLanguageSwitcher />
       <Row className="gy-3">
         <Col lg={8}>
           <Card className="mb-4">
