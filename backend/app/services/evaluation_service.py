@@ -693,6 +693,26 @@ async def evaluate_candidate_response(response_id: int, db: Session, evaluation_
 
             await asyncio.gather(*(_analyze(a) for a in video_answers))
 
+        # Server-side environment quality (background/face/lighting) from the
+        # recorded videos. Fills only unmeasured responses so client-submitted
+        # values (and privacy-erasure nulls) are never overwritten.
+        if video_answers and (
+            response.background_quality_score is None
+            or response.face_visibility_score is None
+            or response.lighting_score is None
+        ):
+            from app.services.environment_service import analyze_response_environment, get_environment_provider
+
+            env_result = await analyze_response_environment(
+                get_environment_provider(), [a.video_file_path for a in video_answers]
+            )
+            if env_result is not None:
+                response.background_quality_score = env_result.background_quality
+                response.face_visibility_score = env_result.face_visibility
+                response.lighting_score = env_result.lighting
+                db.commit()
+                db.refresh(response)
+
         # Evaluate each answer
         cloud_contacted = False
         masking_totals = {"emails": 0, "phones": 0, "names": 0, "masked_answers": 0}
