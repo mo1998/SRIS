@@ -265,7 +265,7 @@ describe('InterviewRoom token verification', () => {
     expect(await screen.findByText(/interview completed/i)).toBeInTheDocument()
   })
 
-  it('keeps typed answers available for retry after submit failure', async () => {
+  it('keeps failed answers available for background retry', async () => {
     apiMock.invitations.verify.mockResolvedValue({
       data: {
         id: 12,
@@ -304,12 +304,85 @@ describe('InterviewRoom token verification', () => {
     await userEvent.type(await screen.findByLabelText(/your answer/i), 'Retryable answer')
     await userEvent.click(screen.getByRole('button', { name: /submit & complete/i }))
 
-    expect(await screen.findByText(/network retry needed/i)).toBeInTheDocument()
-    expect(screen.getByDisplayValue('Retryable answer')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /retry submission/i }))
+    expect(await screen.findByText(/upload failed for question 1/i)).toBeInTheDocument()
+    expect(screen.getByText(/network retry needed/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /retry upload/i }))
 
     await waitFor(() => {
       expect(apiMock.responses.submitAnswer).toHaveBeenCalledTimes(2)
+    })
+    expect(await screen.findByText(/interview completed/i)).toBeInTheDocument()
+  })
+
+  it('advances to the next question while a recorded answer uploads in the background', async () => {
+    apiMock.invitations.verify.mockResolvedValue({
+      data: {
+        id: 12,
+        interview_id: 4,
+        candidate_email: 'candidate@example.com',
+        candidate_name: 'Candidate One',
+        status: 'sent',
+        expires_at: '2026-07-25T00:00:00Z',
+        interview: {
+          id: 4,
+          title: 'Support Screen',
+          description: 'Structured support interview',
+          duration_minutes: 30,
+          max_attempts: 1,
+          questions: [
+            { id: 20, question_text: 'How do you handle an upset customer?', question_type: 'text', weight: 1, order_index: 0 },
+            { id: 21, question_text: 'Describe a time you solved a hard problem.', question_type: 'text', weight: 1, order_index: 1 },
+          ],
+        },
+      },
+    })
+    apiMock.responses.start.mockResolvedValue({ data: { id: 99 } })
+    let resolveFirstUpload: ((value: unknown) => void) | undefined
+    apiMock.responses.submitAnswer.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFirstUpload = resolve })
+    )
+    apiMock.responses.submitAnswer.mockResolvedValueOnce({ data: { question_id: 21 } })
+    apiMock.responses.complete.mockResolvedValue({ data: { id: 99, status: 'completed' } })
+
+    renderPage()
+
+    expect(await screen.findByText(/invitation verified/i)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /continue to setup/i }))
+    await userEvent.click(screen.getByLabelText(/i understand how my interview data will be used/i))
+    await userEvent.click(screen.getByLabelText(/i consent to participate/i))
+    getUserMediaMock.mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] })
+    await userEvent.click(screen.getByRole('button', { name: /run system check/i }))
+    await userEvent.click(screen.getByRole('button', { name: /system check pass/i }))
+    await userEvent.click(await screen.findByRole('button', { name: /start interview/i }))
+
+    const answerInput = await screen.findByLabelText(/your answer/i)
+    await userEvent.type(answerInput, 'Answer one')
+    await userEvent.click(screen.getByRole('button', { name: /next/i }))
+
+    expect(await screen.findByText(/question 2 of 2/i)).toBeInTheDocument()
+    expect(screen.getByDisplayValue('')).toBeInTheDocument()
+    expect(screen.getByText(/uploading answer for question 1/i)).toBeInTheDocument()
+    expect(apiMock.responses.submitAnswer).toHaveBeenCalledTimes(1)
+
+    await waitFor(() => {
+      expect(apiMock.responses.submitAnswer).toHaveBeenCalledWith(
+        99,
+        20,
+        'Answer one',
+        undefined,
+        undefined,
+        undefined,
+        expect.any(Function),
+        'valid-token'
+      )
+    })
+
+    resolveFirstUpload!(undefined)
+    await userEvent.type(await screen.findByLabelText(/your answer/i), 'Answer two')
+    await userEvent.click(screen.getByRole('button', { name: /submit & complete/i }))
+
+    await waitFor(() => {
+      expect(apiMock.responses.complete).toHaveBeenCalledWith(99, 'valid-token')
     })
     expect(await screen.findByText(/interview completed/i)).toBeInTheDocument()
   })
