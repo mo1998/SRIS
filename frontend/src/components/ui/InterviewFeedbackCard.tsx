@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Card, Badge } from 'react-bootstrap'
 import { FiChevronDown, FiChevronUp, FiCheck, FiX } from 'react-icons/fi'
 import { useTranslation } from 'react-i18next'
@@ -78,6 +78,12 @@ const InterviewFeedbackCard: React.FC<InterviewFeedbackCardProps> = ({
   const { t, i18n } = useTranslation()
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [showOtherLanguage, setShowOtherLanguage] = useState(false)
+
+  // The recorded video is fetched asynchronously; expand the card once it
+  // arrives so reviewers see the media instead of a collapsed preview.
+  useEffect(() => {
+    if (videoUrl) setExpanded(true)
+  }, [videoUrl])
 
   const matched = getMatchedItems(evidence)
   const missing = getMissingItems(evidence)
