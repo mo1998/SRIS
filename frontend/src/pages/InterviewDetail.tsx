@@ -8,6 +8,17 @@ import { useRealTimeRefresh } from '../hooks/useRealTimeRefresh'
 
 const MAX_BULK_INVITATIONS = 100
 
+const getApiErrorMessage = (detail: unknown, fallback: string) => {
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => (item && typeof item === 'object' && 'msg' in item ? String(item.msg) : String(item)))
+      .filter(Boolean)
+    return messages.join('; ') || fallback
+  }
+
+  return typeof detail === 'string' && detail ? detail : fallback
+}
+
 const InterviewDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const { t } = useTranslation()
@@ -100,7 +111,7 @@ const InterviewDetail: React.FC = () => {
       await api.interviews.activate(parseInt(id!))
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.activateFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.activateFailed')))
     }
   }
   
@@ -113,7 +124,7 @@ const InterviewDetail: React.FC = () => {
       await api.interviews.complete(parseInt(id!))
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.completeFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.completeFailed')))
     }
   }
 
@@ -133,7 +144,7 @@ const InterviewDetail: React.FC = () => {
       })
       setIsEditingDetails(false)
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.updateFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.updateFailed')))
     }
   }
 
@@ -210,7 +221,7 @@ const InterviewDetail: React.FC = () => {
       setQuestionDrafts(normalizeQuestions(response.data.questions || []))
       setIsEditingQuestions(false)
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.questionsFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.questionsFailed')))
     }
   }
   
@@ -227,7 +238,7 @@ const InterviewDetail: React.FC = () => {
       setInvitationMessage('')
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.inviteFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.inviteFailed')))
     }
   }
   
@@ -299,7 +310,7 @@ const InterviewDetail: React.FC = () => {
       setInviteTab('list')
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.bulkInviteFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.bulkInviteFailed')))
     }
   }
 
@@ -309,7 +320,7 @@ const InterviewDetail: React.FC = () => {
       await api.invitations.resend(invitationId)
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.resendFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.resendFailed')))
     }
   }
 
@@ -323,7 +334,7 @@ const InterviewDetail: React.FC = () => {
       await api.invitations.revoke(invitationId)
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.revokeFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.revokeFailed')))
     }
   }
 
@@ -338,7 +349,7 @@ const InterviewDetail: React.FC = () => {
       setMessage(t('interviewDetail.invitationCancelled'))
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.cancelFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.cancelFailed')))
     }
   }
 
@@ -354,7 +365,7 @@ const InterviewDetail: React.FC = () => {
       setMessage(t('interviewDetail.invitationsCancelled'))
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.cancelAllFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.cancelAllFailed')))
     }
   }
 
@@ -369,7 +380,7 @@ const InterviewDetail: React.FC = () => {
       })
       setEmailPreview(response.data)
     } catch (err: any) {
-      setPreviewError(err.response?.data?.detail || t('interviewDetail.previewFailed'))
+      setPreviewError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.previewFailed')))
     } finally {
       setPreviewLoading(false)
     }
@@ -424,7 +435,7 @@ const InterviewDetail: React.FC = () => {
       setComparisonData(comparisonRes.data)
       setQuestionAnalytics(analyticsRes.data)
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.comparisonFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.comparisonFailed')))
     } finally {
       setComparisonLoading(false)
     }
@@ -443,7 +454,7 @@ const InterviewDetail: React.FC = () => {
       setMessage(t('interviewDetail.queued', { count: response.data.length }))
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.queueFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.queueFailed')))
     } finally {
       setBatchReevaluating(false)
     }
@@ -461,7 +472,7 @@ const InterviewDetail: React.FC = () => {
       setMessage(t('interviewDetail.responseDeleted'))
       loadData()
     } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewDetail.deleteResponseFailed'))
+      setError(getApiErrorMessage(err.response?.data?.detail, t('interviewDetail.deleteResponseFailed')))
     }
   }
   
