@@ -24,6 +24,20 @@ const RTL_TEXT_RE = /[\u0591-\u07FF\u08A0-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]/
 const dirForText = (text?: string | null): 'rtl' | 'ltr' =>
   text && RTL_TEXT_RE.test(text) ? 'rtl' : 'ltr'
 
+// A queued answer upload that runs in the background. The candidate advances
+// to the next question immediately; only the network transfer waits.
+interface AnswerUpload {
+  questionId: number
+  answerText: string
+  audioFile?: File
+  videoFile?: File
+}
+
+interface FailedUpload {
+  payload: AnswerUpload
+  message: string
+}
+
 const InterviewRoom: React.FC = () => {
   const { token } = useParams<{ token: string }>()
   const navigate = useNavigate()
@@ -53,9 +67,11 @@ const InterviewRoom: React.FC = () => {
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null)
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null)
   const [restoredDraft, setRestoredDraft] = useState(false)
-  const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState(0)
-  const [answerError, setAnswerError] = useState('')
+  const [pendingUploads, setPendingUploads] = useState<Record<number, number>>({})
+  const [failedUploads, setFailedUploads] = useState<Record<number, FailedUpload>>({})
+  const [awaitingComplete, setAwaitingComplete] = useState(false)
+  const [finalizeError, setFinalizeError] = useState(false)
+  const [finalizeErrorMessage, setFinalizeErrorMessage] = useState('')
   const [isMicOn, setIsMicOn] = useState(true)
   const [isCameraOn, setIsCameraOn] = useState(true)
   const [isStarting, setIsStarting] = useState(false)
@@ -243,77 +259,131 @@ const InterviewRoom: React.FC = () => {
     setVideoPreviewUrl(null)
   }
   
-  const submitAnswer = async () => {
-    if (!responseId || isSubmittingAnswer) return
-    
-    const currentQuestion = questions[currentQuestionIndex]
-    const draftKey = getDraftKey(currentQuestion?.id)
-    let audioBlob: File | undefined
-    let videoBlob: File | undefined
-    
-    if (audioChunks.length > 0) {
-      const blob = new Blob(audioChunks, { type: 'audio/webm' })
-      audioBlob = new File([blob], `answer_${currentQuestion.id}.webm`)
-    }
-    
-    if (videoChunks.length > 0) {
-      const blob = new Blob(videoChunks, { type: 'video/webm' })
-      videoBlob = new File([blob], `answer_${currentQuestion.id}.webm`)
-    }
+  const removeUpload = (
+    setter: React.Dispatch<React.SetStateAction<Record<number, any>>>,
+    questionId: number
+  ) => {
+    setter(prev => {
+      if (!(questionId in prev)) return prev
+      const next = { ...prev }
+      delete next[questionId]
+      return next
+    })
+  }
 
-    setError('')
-    setAnswerError('')
-    setUploadProgress(audioBlob || videoBlob ? 0 : 100)
-    setIsSubmittingAnswer(true)
-    
+  const startAnswerUpload = async (payload: AnswerUpload) => {
+    const { questionId } = payload
     try {
       await api.responses.submitAnswer(
-        responseId,
-        currentQuestion.id,
-        answerText,
-        audioBlob,
-        videoBlob,
+        responseId!,
+        questionId,
+        payload.answerText,
+        payload.audioFile,
+        payload.videoFile,
         undefined,
         (progressEvent: any) => {
-          if (!progressEvent.total) {
-            setUploadProgress(100)
-            return
-          }
-          setUploadProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total))
+          const pct = !progressEvent.total
+            ? 100
+            : Math.round((progressEvent.loaded * 100) / progressEvent.total)
+          setPendingUploads(prev => ({
+            ...prev,
+            [questionId]: Math.max(prev[questionId] ?? 0, pct),
+          }))
         },
         token
       )
 
-      if (draftKey) {
-        localStorage.removeItem(draftKey)
-      }
-      
-      setAnswerText('')
-      setAudioChunks([])
-      clearVideo()
-      
-      if (currentQuestionIndex < questions.length - 1) {
-        setCurrentQuestionIndex(currentQuestionIndex + 1)
-      } else {
-        await completeInterview()
-      }
+      const draftKey = getDraftKey(questionId)
+      if (draftKey) localStorage.removeItem(draftKey)
+      removeUpload(setFailedUploads, questionId)
     } catch (err: any) {
-      setAnswerError(err.response?.data?.detail || t('interviewRoom.submitFailed'))
+      setFailedUploads(prev => ({
+        ...prev,
+        [questionId]: {
+          payload,
+          message: err?.response?.data?.detail || t('interviewRoom.uploadFailed'),
+        },
+      }))
     } finally {
-      setIsSubmittingAnswer(false)
+      removeUpload(setPendingUploads, questionId)
     }
   }
-  
-  const completeInterview = async () => {
+
+  const retryUpload = (questionId: number) => {
+    const failed = failedUploads[questionId]
+    if (!failed || pendingUploads[questionId] !== undefined) return
+    setFailedUploads(prev => {
+      const next = { ...prev }
+      delete next[questionId]
+      return next
+    })
+    setPendingUploads(prev => ({ ...prev, [questionId]: 0 }))
+    void startAnswerUpload(failed.payload)
+  }
+
+  const submitAnswer = () => {
     if (!responseId) return
-    
-    try {
-      await api.responses.complete(responseId, token)
-      setStep('complete')
-    } catch (err: any) {
-      setError(err.response?.data?.detail || t('interviewRoom.completeFailed'))
+
+    const currentQuestion = questions[currentQuestionIndex]
+    if (!currentQuestion) return
+    // One in-flight upload per question; a duplicate click would enqueue the
+    // same answer twice.
+    if (pendingUploads[currentQuestion.id] !== undefined) return
+
+    let audioFile: File | undefined
+    let videoFile: File | undefined
+
+    if (audioChunks.length > 0) {
+      const blob = new Blob(audioChunks, { type: 'audio/webm' })
+      audioFile = new File([blob], `answer_${currentQuestion.id}.webm`)
+    }
+
+    if (videoChunks.length > 0) {
+      const blob = new Blob(videoChunks, { type: 'video/webm' })
+      videoFile = new File([blob], `answer_${currentQuestion.id}.webm`)
+    }
+
+    setError('')
+    setPendingUploads(prev => ({ ...prev, [currentQuestion.id]: 0 }))
+    void startAnswerUpload({
+      questionId: currentQuestion.id,
+      answerText,
+      audioFile,
+      videoFile,
+    })
+
+    setAnswerText('')
+    setAudioChunks([])
+    clearVideo()
+
+    if (currentQuestionIndex < questions.length - 1) {
+      setCurrentQuestionIndex(currentQuestionIndex + 1)
+    } else {
+      setAwaitingComplete(true)
     }
   }
+
+  // Finalize only after every queued answer upload has finished successfully.
+  useEffect(() => {
+    if (!awaitingComplete || !responseId || finalizeError) return
+    if (Object.keys(pendingUploads).length > 0) return
+    if (Object.keys(failedUploads).length > 0) return
+
+    let cancelled = false
+    api.responses.complete(responseId, token)
+      .then(() => {
+        if (!cancelled) setStep('complete')
+      })
+      .catch((err: any) => {
+        if (cancelled) return
+        setFinalizeErrorMessage(err.response?.data?.detail || t('interviewRoom.completeFailed'))
+        setFinalizeError(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [awaitingComplete, responseId, pendingUploads, failedUploads, finalizeError, token, t])
+
 
   const getDraftKey = (questionId?: number) => questionId && token ? `sris-answer-draft:${token}:${questionId}` : null
 
@@ -383,11 +453,11 @@ const InterviewRoom: React.FC = () => {
 
   useEffect(() => {
     if (step !== 'interview' || remainingSeconds !== 0) return
-    if (autoSubmittedRef.current || isSubmittingAnswer) return
+    if (autoSubmittedRef.current) return
 
     autoSubmittedRef.current = true
     submitAnswer()
-  }, [step, remainingSeconds, isSubmittingAnswer])
+  }, [step, remainingSeconds])
 
   // Track integrity events (tab switches / window blurs) during the interview
   useEffect(() => {
@@ -709,7 +779,14 @@ const InterviewRoom: React.FC = () => {
             </Card.Header>
             <Card.Body>
               {error && <Alert variant="danger">{error}</Alert>}
-              {answerError && <Alert variant="danger">{answerError}</Alert>}
+              {finalizeError && (
+                <Alert variant="danger" className="d-flex flex-wrap justify-content-between align-items-center">
+                  <span>{finalizeErrorMessage}</span>
+                  <Button size="sm" variant="outline-danger" onClick={() => setFinalizeError(false)}>
+                    {t('interviewRoom.retry')}
+                  </Button>
+                </Alert>
+              )}
               {integrityWarning && (
                 <Alert variant="warning" dismissible onClose={() => setIntegrityWarning('')}>
                   {integrityWarning}
@@ -739,7 +816,7 @@ const InterviewRoom: React.FC = () => {
                 <Button
                   variant={isRecording ? 'danger' : 'outline-primary'}
                   onClick={isRecording ? stopRecording : startRecording}
-                  disabled={isSubmittingAnswer || isVideoRecording}
+                  disabled={isVideoRecording}
                 >
                   {isRecording ? <FiMicOff className="me-2" /> : <FiMic className="me-2" />}
                   {isRecording ? t('interviewRoom.stopAudio') : t('interviewRoom.recordAudio')}
@@ -747,7 +824,7 @@ const InterviewRoom: React.FC = () => {
                 <Button
                   variant={isVideoRecording ? 'danger' : 'outline-secondary'}
                   onClick={isVideoRecording ? stopVideoRecording : startVideoRecording}
-                  disabled={isSubmittingAnswer || isRecording}
+                  disabled={isRecording}
                 >
                   {isVideoRecording ? <FiVideoOff className="me-2" /> : <FiCamera className="me-2" />}
                   {isVideoRecording ? t('interviewRoom.stopVideo') : t('interviewRoom.recordVideo')}
@@ -764,31 +841,63 @@ const InterviewRoom: React.FC = () => {
                   <video src={videoPreviewUrl} controls style={{ width: '100%', maxHeight: 320, borderRadius: 8 }} />
                 </div>
               )}
-              {isSubmittingAnswer && (
+              {(Object.keys(pendingUploads).length > 0 || Object.keys(failedUploads).length > 0) && (
                 <div className="mb-3">
-                  <div className="d-flex justify-content-between mb-1">
-                    <small>{t('interviewRoom.submitting')}</small>
-                    <small>{uploadProgress}%</small>
-                  </div>
-                  <ProgressBar now={uploadProgress} />
+                  {Object.entries(pendingUploads).map(([questionId, pct]) => {
+                    const num = questions.findIndex(q => q.id === Number(questionId)) + 1
+                    return (
+                      <div key={questionId} className="mb-2">
+                        <div className="d-flex justify-content-between mb-1">
+                          <small>{t('interviewRoom.uploadingQuestion', { current: num })}</small>
+                          <small>{pct}%</small>
+                        </div>
+                        <ProgressBar now={pct} />
+                      </div>
+                    )
+                  })}
+                  {Object.entries(failedUploads).map(([questionId, failed]) => {
+                    const num = questions.findIndex(q => q.id === Number(questionId)) + 1
+                    return (
+                      <Alert variant="danger" key={questionId} className="d-flex flex-wrap justify-content-between align-items-center mb-2">
+                        <span>
+                          {t('interviewRoom.uploadFailedQuestion', { current: num })}
+                          {failed.message ? ` — ${failed.message}` : ''}
+                        </span>
+                        <Button size="sm" variant="outline-danger" onClick={() => retryUpload(Number(questionId))}>
+                          {t('interviewRoom.retryUpload')}
+                        </Button>
+                      </Alert>
+                    )
+                  })}
+                  <small className="text-muted">{t('interviewRoom.uploadsBackground')}</small>
                 </div>
               )}
               
               <div className="d-flex flex-column flex-sm-row gap-2 justify-content-between">
                 <Button
                   variant="secondary"
-                  disabled={currentQuestionIndex === 0}
+                  disabled={currentQuestionIndex === 0 || awaitingComplete}
                   onClick={() => setCurrentQuestionIndex(currentQuestionIndex - 1)}
                 >
                   {t('interviewRoom.previous')}
                 </Button>
-                <Button variant="primary" onClick={submitAnswer} disabled={isSubmittingAnswer || (!answerText.trim() && audioChunks.length === 0 && videoChunks.length === 0)}>
+                <Button
+                  variant="primary"
+                  onClick={submitAnswer}
+                  disabled={
+                    awaitingComplete ||
+                    pendingUploads[currentQuestion?.id] !== undefined ||
+                    (!answerText.trim() && audioChunks.length === 0 && videoChunks.length === 0)
+                  }
+                >
                   {currentQuestionIndex < questions.length - 1 ? (
                     <>
-                      {answerError ? t('interviewRoom.retry') : t('interviewRoom.next')} <FiArrowRight className="ms-2" />
+                      {t('interviewRoom.next')} <FiArrowRight className="ms-2" />
                     </>
+                  ) : awaitingComplete ? (
+                    t('interviewRoom.finalizing')
                   ) : (
-                    answerError ? t('interviewRoom.retry') : t('interviewRoom.submitComplete')
+                    t('interviewRoom.submitComplete')
                   )}
                 </Button>
               </div>
