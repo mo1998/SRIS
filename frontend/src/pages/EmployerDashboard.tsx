@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Card, Row, Col, Button, Table, Badge } from 'react-bootstrap'
 import { useTranslation } from 'react-i18next'
 import { api } from '../services/api'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { FiPlus, FiUsers, FiCheckCircle, FiXCircle, FiEye, FiBarChart2 } from 'react-icons/fi'
 import StatCard from '../components/ui/StatCard'
 import PageHeader from '../components/ui/PageHeader'
@@ -215,7 +215,9 @@ const EmployerDashboard: React.FC = () => {
               <tbody>
                 {interviews.map((interview) => (
                   <tr key={interview.id}>
-                    <td className="fw-medium">{interview.title}</td>
+                    <td className="fw-medium">
+                      <Link to={`/employer/interviews/${interview.id}`}>{interview.title}</Link>
+                    </td>
                     <td>{getStatusBadge(interview.status)}</td>
                     <td>{t('dashboard.minutesShort', { count: interview.duration_minutes })}</td>
                     <td>{interview.pass_score}%</td>
